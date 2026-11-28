@@ -1,0 +1,11 @@
+/target/
+/dist/
+/*.exe
+*.tmp
+*.bak
+.env
+.env.*
+*.pfx
+*.pem
+*.key
+settings.ini
