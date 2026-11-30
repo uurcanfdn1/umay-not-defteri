@@ -1,4 +1,4 @@
-# Umay Not Defteri
+# Not Defteri
 
 Windows 10 ve 11 için Rust ile geliştirilmiş, modern ve hafif bir metin editörü.
 

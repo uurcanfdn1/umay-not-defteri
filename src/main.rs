@@ -13,7 +13,7 @@ fn main() -> std::process::ExitCode {
     match app::run(path.as_deref()) {
         Ok(()) => std::process::ExitCode::SUCCESS,
         Err(error) => {
-            app::show_error(None, &format!("Umay Not Defteri başlatılamadı.\n\n{error}"));
+        app::show_error(None, &format!("Not Defteri başlatılamadı.\n\n{error}"));
             std::process::ExitCode::FAILURE
         }
     }

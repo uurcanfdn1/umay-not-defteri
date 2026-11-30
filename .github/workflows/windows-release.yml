@@ -3,10 +3,7 @@ name: Windows build and release
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
-    tags:
-      - "v*"
+    branches: [main]
 
 permissions:
   contents: write
@@ -15,113 +12,107 @@ jobs:
   windows:
     runs-on: windows-latest
     steps:
-      - name: Checkout
+      - name: Checkout source
         uses: actions/checkout@v4
 
-      - name: Set up Rust
+      - name: Install Rust MSVC
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-pc-windows-msvc
 
-      - name: Run tests
-        run: cargo test --locked --target x86_64-pc-windows-msvc
-
-      - name: Build portable EXE
-        run: cargo build --locked --release --target x86_64-pc-windows-msvc
-
-      - name: Prepare portable executable
+      - name: Detect version
         shell: pwsh
-        run: Copy-Item -LiteralPath "target/x86_64-pc-windows-msvc/release/umay-notepad.exe" -Destination "Umay-Not-Defteri.exe"
+        run: |
+          $match = Select-String -Path 'Cargo.toml' -Pattern '^version = "(\d+\.\d+\.\d+)"$' | Select-Object -First 1
+          if (-not $match) { throw 'Cargo.toml version missing' }
+          "APP_VERSION=$($match.Matches[0].Groups[1].Value)" >> $env:GITHUB_ENV
 
-      - name: Compile Windows installer
+      - name: Run Windows tests
+        shell: pwsh
+        run: |
+          cargo test --locked --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { throw 'Tests failed' }
+
+      - name: Build optimized EXE
+        shell: pwsh
+        run: |
+          cargo build --locked --release --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { throw 'Release build failed' }
+
+      - name: Prepare portable EXE
+        shell: pwsh
+        run: |
+          Copy-Item -LiteralPath 'target/x86_64-pc-windows-msvc/release/umay-notepad.exe' -Destination 'Not-Defteri.exe' -Force
+          if (-not (Test-Path -LiteralPath 'Not-Defteri.exe')) { throw 'Portable EXE missing' }
+
+      - name: Compile Inno Setup package
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          $compiler = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
           if (-not (Test-Path -LiteralPath $compiler)) {
             choco install innosetup --yes --no-progress
-            if ($LASTEXITCODE -ne 0) { throw "Inno Setup installation failed" }
+            if ($LASTEXITCODE -ne 0) { throw 'Inno Setup install failed' }
           }
           if (-not (Test-Path -LiteralPath $compiler)) {
             $compiler = (Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source
           }
-          if (-not $compiler -or -not (Test-Path -LiteralPath $compiler)) {
-            throw "Inno Setup compiler ISCC.exe not found"
-          }
-          $version = '0.1.1'
-          if ($env:GITHUB_REF -match '^refs/tags/v(\d+\.\d+\.\d+)$') {
-            $version = $Matches[1]
-          }
-          & $compiler "/DMyAppVersion=$version" "installer\setup.iss"
-          if ($LASTEXITCODE -ne 0) { throw "Installer compilation failed" }
-          if (-not (Test-Path 'dist\Umay-Not-Defteri-Setup.exe')) { throw "Installer EXE not produced" }
+          if (-not $compiler -or -not (Test-Path -LiteralPath $compiler)) { throw 'ISCC.exe not found' }
+          & $compiler "/DMyAppVersion=$env:APP_VERSION" 'installer\setup.iss'
+          if ($LASTEXITCODE -ne 0) { throw 'Inno compilation failed' }
+          if (-not (Test-Path -LiteralPath 'dist\Not-Defteri-Setup.exe')) { throw 'Setup EXE missing' }
 
-      - name: Test installation, shortcuts and uninstallation
+      - name: Smoke test install, shortcut and uninstall
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $setup = (Resolve-Path 'dist\Umay-Not-Defteri-Setup.exe').Path
-          $installDir = Join-Path $env:RUNNER_TEMP 'umay-notepad-test'
-          $startLink = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Umay\Umay Not Defteri.lnk'
-          $desktopLink = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Umay Not Defteri.lnk'
-          $installArgs = @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=$installDir",'/TASKS=desktopicon')
-          $p = Start-Process -FilePath $setup -ArgumentList $installArgs -Wait -PassThru
-          if ($p.ExitCode -ne 0) { throw "Installer failed with exit code $($p.ExitCode)" }
-          if (-not (Test-Path -LiteralPath (Join-Path $installDir 'Umay-Not-Defteri.exe'))) {
-            throw "Installed application EXE is missing"
-          }
-          if (-not (Test-Path -LiteralPath $startLink)) { throw "Start Menu shortcut is missing" }
-          if (-not (Test-Path -LiteralPath $desktopLink)) { throw "Desktop shortcut is missing" }
+          $setup = (Resolve-Path 'dist\Not-Defteri-Setup.exe').Path
+          $installDir = Join-Path $env:RUNNER_TEMP 'not-defteri-ci'
+          $startLink = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Not Defteri.lnk'
+          $desktopLink = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Not Defteri.lnk'
+          $args = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=$installDir", '/TASKS=desktopicon')
+          $install = Start-Process -FilePath $setup -ArgumentList $args -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "Install exited $($install.ExitCode)" }
+          if (-not (Test-Path -LiteralPath (Join-Path $installDir 'Not-Defteri.exe'))) { throw 'Installed EXE missing' }
+          if (-not (Test-Path -LiteralPath $startLink)) { throw 'Start Menu shortcut missing' }
+          if (-not (Test-Path -LiteralPath $desktopLink)) { throw 'Desktop shortcut missing' }
           $uninstaller = Join-Path $installDir 'unins000.exe'
-          if (-not (Test-Path -LiteralPath $uninstaller)) { throw "Uninstaller is missing" }
-          $u = Start-Process -FilePath $uninstaller -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART') -Wait -PassThru
-          if ($u.ExitCode -ne 0) { throw "Uninstaller failed with exit code $($u.ExitCode)" }
-          if (Test-Path -LiteralPath (Join-Path $installDir 'Umay-Not-Defteri.exe')) { throw "Uninstall did not remove the application" }
+          if (-not (Test-Path -LiteralPath $uninstaller)) { throw 'Uninstaller missing' }
+          $remove = Start-Process -FilePath $uninstaller -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART') -Wait -PassThru
+          if ($remove.ExitCode -ne 0) { throw "Uninstall exited $($remove.ExitCode)" }
+          if (Test-Path -LiteralPath (Join-Path $installDir 'Not-Defteri.exe')) { throw 'Uninstall did not remove executable' }
 
-      - name: Upload installer and portable artifacts
+      - name: Generate SHA-256 file
+        shell: pwsh
+        run: |
+          $files = @('dist\Not-Defteri-Setup.exe', 'Not-Defteri.exe')
+          $lines = foreach ($file in $files) {
+            $sha = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$sha  $([IO.Path]::GetFileName($file))"
+          }
+          $lines | Set-Content -LiteralPath 'dist\SHA256SUMS.txt' -Encoding ascii
+
+      - name: Upload Windows artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: Umay-Not-Defteri-Windows
+          name: Not-Defteri-Windows
           path: |
-            dist/Umay-Not-Defteri-Setup.exe
-            Umay-Not-Defteri.exe
+            dist/Not-Defteri-Setup.exe
+            Not-Defteri.exe
+            dist/SHA256SUMS.txt
 
-      - name: Check first setup release
-        id: setup_release
-        if: github.ref == 'refs/heads/main'
+      - name: Publish new version (preserve historical releases)
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $releases = gh release list --repo $env:GITHUB_REPOSITORY --json tagName --limit 100 | ConvertFrom-Json
-          if ($LASTEXITCODE -ne 0) { throw 'GitHub releases could not be listed' }
-          if (@($releases.tagName) -contains 'v0.1.1') {
-            "create=false" >> $env:GITHUB_OUTPUT
+          $ErrorActionPreference = 'Stop'
+          $tag = "v$env:APP_VERSION"
+          $releases = @(gh release list --repo "$env:GITHUB_REPOSITORY" --json tagName --limit 100 | ConvertFrom-Json)
+          if ($LASTEXITCODE -ne 0) { throw 'Could not list releases' }
+          if (@($releases | ForEach-Object { $_.tagName }) -contains $tag) {
+            Write-Host "Release $tag already exists; previous assets preserved."
           } else {
-            "create=true" >> $env:GITHUB_OUTPUT
+            gh release create $tag 'dist\Not-Defteri-Setup.exe' 'Not-Defteri.exe' 'dist\SHA256SUMS.txt' --repo "$env:GITHUB_REPOSITORY" --target "$env:GITHUB_SHA" --title "Not Defteri $tag" --notes 'Windows 10/11 x64 uygulamasi. Gorunen uygulama adi Not Defteri olarak duzeltildi. Mevcut ayarlar ve kurulum kimligi korunur. Setup ile kurun veya tasinabilir EXE dosyasini kullanin.' --latest
+            if ($LASTEXITCODE -ne 0) { throw "Release publishing failed for $tag" }
           }
-
-      - name: Publish initial setup release
-        if: github.ref == 'refs/heads/main' && steps.setup_release.outputs.create == 'true'
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: v0.1.1
-          target_commitish: main
-          name: v0.1.1 - Windows Setup
-          body: |
-            Windows için kurulum sihirbazı.
-
-            Önerilen indirme: **Umay-Not-Defteri-Setup.exe** — klasör seçme, Başlat menüsü ve isteğe bağlı masaüstü kısayolu, kaldırma ve kurulum sonunda başlatma.
-
-            Alternatif: **Umay-Not-Defteri.exe** — kurulum gerektirmeyen taşınabilir sürüm.
-          files: |
-            dist/Umay-Not-Defteri-Setup.exe
-            Umay-Not-Defteri.exe
-
-      - name: Publish future tagged releases
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: |
-            dist/Umay-Not-Defteri-Setup.exe
-            Umay-Not-Defteri.exe

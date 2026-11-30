@@ -1,11 +1,11 @@
-; Umay Not Defteri - classic Windows installation wizard.
+; Not Defteri - classic Windows installation wizard.
 ; Per-user installation: no administrator privileges required.
-#define MyAppName "Umay Not Defteri"
+#define MyAppName "Not Defteri"
 #ifndef MyAppVersion
-  #define MyAppVersion "0.1.1"
+  #define MyAppVersion "0.1.2"
 #endif
 #define MyAppPublisher "Umay"
-#define MyAppExeName "Umay-Not-Defteri.exe"
+#define MyAppExeName "Not-Defteri.exe"
 #define MyAppURL "https://github.com/uurcanfdn1/umay-not-defteri"
 
 [Setup]
@@ -17,7 +17,7 @@ AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}
 AppUpdatesURL={#MyAppURL}
 DefaultDirName={localappdata}\Programs\Umay\Not Defteri
-DefaultGroupName=Umay
+DefaultGroupName=Not Defteri
 DisableDirPage=no
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
@@ -26,7 +26,7 @@ WizardStyle=modern
 SetupIconFile=..\resources\app.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
 OutputDir=..\dist
-OutputBaseFilename=Umay-Not-Defteri-Setup
+OutputBaseFilename=Not-Defteri-Setup
 Compression=lzma
 SolidCompression=yes
 CloseApplications=yes
@@ -43,8 +43,13 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 [Files]
 Source: "..\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
 
+[InstallDelete]
+Type: files; Name: "{app}\Umay-Not-Defteri.exe"
+Type: files; Name: "{autoprograms}\Umay\Umay Not Defteri.lnk"
+Type: files; Name: "{autodesktop}\Umay Not Defteri.lnk"
+
 [Icons]
-Name: "{autoprograms}\Umay\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"
+Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Run]

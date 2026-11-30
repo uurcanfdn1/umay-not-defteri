@@ -38,7 +38,7 @@ use crate::{
     theme::{self, Palette},
 };
 
-const APP_NAME: PCWSTR = w!("Umay Not Defteri");
+const APP_NAME: PCWSTR = w!("Not Defteri");
 const CLASS_NAME: PCWSTR = w!("Umay.Notepad.Window");
 const ICON_RESOURCE: PCWSTR = PCWSTR(std::ptr::without_provenance(1));
 const STATUS_TIMER: usize = 1;
@@ -879,7 +879,7 @@ impl App {
                     document.encoding.label(),
                     document.ending_label()
                 ),
-                format!("{modified}{file_name} — Umay Not Defteri"),
+            format!("{modified}{file_name} — Not Defteri"),
                 format!("{modified}{file_name}"),
                 active.buttons,
             )
