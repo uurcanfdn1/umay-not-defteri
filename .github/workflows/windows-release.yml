@@ -113,6 +113,6 @@ jobs:
           if (@($releases | ForEach-Object { $_.tagName }) -contains $tag) {
             Write-Host "Release $tag already exists; previous assets preserved."
           } else {
-            gh release create $tag 'dist\Not-Defteri-Setup.exe' 'Not-Defteri.exe' 'dist\SHA256SUMS.txt' --repo "$env:GITHUB_REPOSITORY" --target "$env:GITHUB_SHA" --title "Not Defteri $tag" --notes 'Windows 10/11 x64 uygulamasi. Gorunen uygulama adi Not Defteri olarak duzeltildi. Mevcut ayarlar ve kurulum kimligi korunur. Setup ile kurun veya tasinabilir EXE dosyasini kullanin.' --latest
+            gh release create $tag 'dist\Not-Defteri-Setup.exe' 'Not-Defteri.exe' 'dist\SHA256SUMS.txt' --repo "$env:GITHUB_REPOSITORY" --target "$env:GITHUB_SHA" --title "Not Defteri $tag" --notes 'Windows 10/11 x64 icin yeni sade acik mavi cerceveli Not Defteri ikonu. Uygulama islevleri, mevcut ayarlar ve kurulum kimligi korunur. Setup veya tasinabilir EXE dosyasini kullanin.' --latest
             if ($LASTEXITCODE -ne 0) { throw "Release publishing failed for $tag" }
           }

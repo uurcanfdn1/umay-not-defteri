@@ -2,7 +2,7 @@
 ; Per-user installation: no administrator privileges required.
 #define MyAppName "Not Defteri"
 #ifndef MyAppVersion
-  #define MyAppVersion "0.1.2"
+  #define MyAppVersion "0.1.3"
 #endif
 #define MyAppPublisher "Umay"
 #define MyAppExeName "Not-Defteri.exe"
